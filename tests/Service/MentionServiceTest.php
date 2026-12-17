@@ -112,4 +112,45 @@ class MentionServiceTest extends TestCase
 		$this->assertSame($body, $result['body']);
 		$this->assertSame([], $result['members']);
 	}
+
+	public function testProcessBodyLinksBothMembersWhenOneNameStartsWithTheOther(): void
+	{
+		// Picked "Ann" first, then "Anna": "@Ann" must not eat the start of "@Anna".
+		$body = 'Hi @Ann and @Anna!';
+
+		$this->userRepository->expects($this->once())
+			->method('loadUsersInfo')
+			->with([7, 8])
+			->willReturn([
+				7 => ['name' => 'Ann'],
+				8 => ['name' => 'Anna'],
+			]);
+
+		$result = $this->mentionService->processBody($body, [7, 8]);
+
+		$this->assertSame('Hi [member=7]Ann[/member] and [member=8]Anna[/member]!', $result['body']);
+		$this->assertEquals([
+			7 => ['id' => 7, 'real_name' => 'Ann'],
+			8 => ['id' => 8, 'real_name' => 'Anna'],
+		], $result['members']);
+	}
+
+	public function testProcessBodyDropsShorterNameThatOnlyAppearsInsideALongerMention(): void
+	{
+		// "Ann" was picked and then replaced by "@Anna" before posting.
+		$body = 'Hi @Anna!';
+
+		$this->userRepository->expects($this->once())
+			->method('loadUsersInfo')
+			->with([7, 8])
+			->willReturn([
+				7 => ['name' => 'Ann'],
+				8 => ['name' => 'Anna'],
+			]);
+
+		$result = $this->mentionService->processBody($body, [7, 8]);
+
+		$this->assertSame('Hi [member=8]Anna[/member]!', $result['body']);
+		$this->assertSame([8 => ['id' => 8, 'real_name' => 'Anna']], $result['members']);
+	}
 }

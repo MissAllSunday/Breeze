@@ -54,6 +54,12 @@ class MentionService implements MentionServiceInterface
 
 		$userInfo = $this->userRepository->loadUsersInfo($mentionIds);
 
+		// Longest names first, so "@Ann" cannot rewrite the start of "@Anna".
+		uasort(
+			$userInfo,
+			static fn (array $a, array $b): int => mb_strlen($b['name'] ?? '') <=> mb_strlen($a['name'] ?? '')
+		);
+
 		$members = [];
 
 		foreach ($userInfo as $id => $info) {
